@@ -1,5 +1,8 @@
+use std::option;
+
 pub struct PeHeader {
     pub machine: PEType,
+    pub optional_header: u32,
     pub num_sections: u16,
     pub timestamp: u32,
 }
@@ -17,16 +20,18 @@ impl PeHeader {
             _ => panic!("Unknown PE format")
         };
         let number_of_sections = get_number_of_sections(data).expect("failed to get number of sections");
+        let optional_header = get_optional_header(data).expect("failed to get optional header");
         let timestamp = get_timestamp(data).expect("failed to get timestamp");
         Self {
             machine: pe_type,
+            optional_header: optional_header,
             num_sections: number_of_sections,
             timestamp: timestamp,
         }
     }
 }
 
-pub struct Section<> {
+pub struct Section {
     pub section_name: String,
     pub section_size: u32,
 }
@@ -99,10 +104,17 @@ pub fn get_timestamp(data: &[u8]) -> Result<u32, &str> {
     Ok(a)
 }
 
-pub fn get_optional_header_size(data: &[u8]) -> Result<u16, &str> {
-    const OPTIONAL_HEADER_OFFSET: u32 = 20;
+pub fn get_optional_header(data: &[u8]) -> Result<u32, &str> {
+    const OPTIONAL_HEADER_OFFSET: u32 = 18;
     let e_lfanew = get_elfanew(data)?;
-    let a = read_u16(data, (e_lfanew + OPTIONAL_HEADER_OFFSET).try_into().unwrap()).unwrap_or_default();
+    let a = e_lfanew + OPTIONAL_HEADER_OFFSET;
+
+    Ok(a)
+}
+
+pub fn get_optional_header_size(data: &[u8]) -> Result<u16, &str> {
+    let optional_header_size_offset = get_optional_header(data)? + 2;
+    let a = read_u16(data, optional_header_size_offset as usize).unwrap_or_default();
     if a == 0 {return Err("Option Header Size not found")};
 
     Ok(a)
